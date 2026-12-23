@@ -1,0 +1,54 @@
+name: Vinyl Drop Bot Monitor
+
+on:
+  # Automatyczne uruchamianie co 5 minut (najwyższa częstotliwość cron na GitHub Actions).
+  # Uwaga: GitHub cron bywa czasem opóźniony w godzinach szczytu — dla błyskawicznych
+  # dropów (< 1 min, np. Olivia Rodrigo) użyj lokalnego trybu snajperskiego:
+  #   python main.py --watch --interval 30
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vinyl-drop-bot-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Pobierz repozytorium
+        uses: actions/checkout@v4
+
+      - name: Skonfiguruj Pythona 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Zainstaluj zależności
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Uruchom vinyl-drop-bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python main.py
+
+      - name: Zapisz zaktualizowany state.json
+        run: |
+          if [ -f state.json ] && ! git diff --quiet state.json 2>/dev/null || [ -n "$(git status --porcelain state.json)" ]; then
+            git config user.name "vinyl-drop-bot[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state.json
+            git commit -m "chore: update vinyl state.json [skip ci]"
+            git push
+          else
+            echo "Brak zmian w state.json — pomijam commit."
+          fi

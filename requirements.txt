@@ -1,0 +1,4 @@
+# Zależności projektu vinyl-drop-bot
+# Używamy stdlib xml.etree.ElementTree zamiast feedparser dla pełnej kompatybilności (w tym Python 3.15).
+requests>=2.31.0,<3.0.0
+python-dotenv>=1.0.0,<2.0.0

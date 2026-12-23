@@ -1,0 +1,24 @@
+# Sekrety lokalne — nigdy nie commituj!
+.env
+.env.*
+!.env.example
+
+# Środowisko wirtualne Python
+.venv/
+venv/
+env/
+
+# Pliki tymczasowe Pythona
+__pycache__/
+*.py[cod]
+*$py.class
+*.tmp
+
+# System / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# UWAGA: `state.json` CELOWO nie jest ignorowany, ponieważ GitHub Actions
+# zapisuje w nim pamięć widzianych produktów i restocków między uruchomieniami.
