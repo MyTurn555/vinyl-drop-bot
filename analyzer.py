@@ -1,4 +1,4 @@
-"""Silnik Hype Filter, wykrywania autografów (SIGNED), pre-dropów oraz ochrony przed spamem."""
+"""Silnik Hype Filter, wykrywania autografów (SIGNED), nietypowych winyli i pre-dropów."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def normalize_text(text: str, keep_quotes: bool = False) -> str:
     """Normalizuje tekst: usuwa akcenty, zamienia na małe litery i ujednolica znaki.
 
     Dzięki temu np. 'Beyoncé' pasuje do 'Beyonce', 'Dawid Podsiadło' do 'Dawid Podsiadlo',
-    a 'z autografem' działa niezależnie od wielkości liter.
+    a 'z płynem' / 'z autografem' działa niezależnie od wielkości liter.
     """
     decomposed = unicodedata.normalize("NFKD", text or "")
     without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
@@ -91,15 +91,16 @@ def _is_vinyl_product(item: VinylItem, vinyl_indicators: list[str]) -> bool:
 def evaluate_item(
     item: VinylItem,
     config: dict[str, Any],
-) -> tuple[bool, list[str], list[str], list[str], bool]:
+) -> tuple[bool, list[str], list[str], list[str], bool, bool]:
     """Ocenia pojedynczy produkt według rygorystycznych reguł Hype Filter (rynek PL/EU).
 
-    Zwraca krotkę: (czy_pasuje, artyści, hype_tagi, ultra_hype_tagi, czy_signed).
+    Zwraca krotkę: (czy_pasuje, artyści, hype_tagi, ultra_hype_tagi, czy_signed, czy_nietypowy).
     """
     artists = list(config.get("artists") or [])
     hype_keywords = list(config.get("hype_keywords") or [])
     ultra_hype_keywords = list(config.get("ultra_hype_keywords") or [])
     signed_keywords = list(config.get("signed_keywords") or [])
+    novelty_keywords = list(config.get("novelty_keywords") or [])
     exclude_keywords = list(config.get("exclude_keywords") or [])
     vinyl_indicators = list(config.get("vinyl_indicators") or [])
 
@@ -114,33 +115,36 @@ def evaluate_item(
             headline = headline.rsplit(" - ", 1)[0].strip()
 
         if find_matches(headline, news_exclude):
-            return False, [], [], [], False
+            return False, [], [], [], False, False
 
         matched_artists = find_matches(headline, artists)
         matched_news_vinyl = find_matches(headline, news_vinyl_kw)
         matched_signed = find_matches(headline, signed_keywords)
+        matched_novelty = find_matches(headline, novelty_keywords)
 
         # Dedykowany radar Urban Outfitters: łapie też zbiorcze dropy typu
         # 'Urban Outfitters Drops 11 Limited-Edition Singles Day Vinyl'
         if item.source_id == "gnews-urban-outfitters":
             has_uo = bool(find_matches(headline, ["urban outfitters"]))
             if not has_uo or not matched_news_vinyl:
-                return False, matched_artists, [], [], False
+                return False, matched_artists, [], [], False, False
         elif not matched_artists or not matched_news_vinyl:
-            return False, matched_artists, [], [], False
+            return False, matched_artists, [], [], False, False
 
         matched_hype = find_matches(headline, hype_keywords)
-        matched_ultra = list(dict.fromkeys(matched_signed + find_matches(headline, ultra_hype_keywords)))
-        tags_combined = list(dict.fromkeys(matched_signed + matched_hype + matched_news_vinyl))
-        return True, matched_artists, tags_combined, matched_ultra, bool(matched_signed)
+        matched_ultra = list(
+            dict.fromkeys(matched_signed + matched_novelty + find_matches(headline, ultra_hype_keywords))
+        )
+        tags_combined = list(dict.fromkeys(matched_signed + matched_novelty + matched_hype + matched_news_vinyl))
+        return True, matched_artists, tags_combined, matched_ultra, bool(matched_signed), bool(matched_novelty)
 
     # Wykluczenia sprawdzamy w tytule, typie produktu i nazwach wariantów
-    # (nie w opisie HTML, gdzie przy winylu często wspomina się o CD lub plakacie)
+    # (chroni np. przed 'Scented Candle' czy 'Hologram Poster'!)
     exclude_haystack = " | ".join(
         [item.title, item.product_type, " ".join(item.variant_titles)]
     )
     if find_matches(exclude_haystack, exclude_keywords):
-        return False, [], [], [], False
+        return False, [], [], [], False, False
 
     # Artystów szukamy w tytule, polu vendor, tagach ORAZ w url_slug (np. Third Man Records)
     artist_haystack = " | ".join(
@@ -151,34 +155,44 @@ def evaluate_item(
         matched_artists = [item.store_artist] + matched_artists
 
     # WAŻNE: NIE skanujemy item.vendor w hype_haystack (żeby nazwa sklepu np.
-    # 'Vinyl Collector Store' nie wyzwalała słowa kluczowego 'collector'!)
+    # 'Vinyl Collector Store' nie wyzwalała słowa kluczowego!)
     title_tags_haystack = " | ".join([item.title, " ".join(item.tags)])
     full_hype_haystack = " | ".join([title_tags_haystack, item.body_text])
 
     matched_signed = find_matches(full_hype_haystack, signed_keywords)
+    matched_novelty = find_matches(full_hype_haystack, novelty_keywords)
     is_signed = bool(matched_signed)
+    is_novelty = bool(matched_novelty)
 
-    # Dla sklepów `filtered` w opisie HTML szukamy WYŁĄCZNIE naprawdę rzadkich cech
-    # (ultra_hype / signed), żeby marketingowe blureby w opisie nie puszczały zwykłych winyli
+    # Dla sklepów `filtered` w opisie HTML szukamy WYŁĄCZNIE naprawdę rzadkich / nietypowych cech
     if item.mode == "filtered":
         hype_from_title = find_matches(title_tags_haystack, hype_keywords)
         ultra_from_body = find_matches(item.body_text, ultra_hype_keywords)
-        matched_hype = list(dict.fromkeys(matched_signed + hype_from_title + ultra_from_body))
+        matched_hype = list(dict.fromkeys(matched_signed + matched_novelty + hype_from_title + ultra_from_body))
         matched_ultra = list(
-            dict.fromkeys(matched_signed + find_matches(title_tags_haystack, ultra_hype_keywords) + ultra_from_body)
+            dict.fromkeys(
+                matched_signed
+                + matched_novelty
+                + find_matches(title_tags_haystack, ultra_hype_keywords)
+                + ultra_from_body
+            )
         )
     else:
-        matched_hype = list(dict.fromkeys(matched_signed + find_matches(full_hype_haystack, hype_keywords)))
-        matched_ultra = list(dict.fromkeys(matched_signed + find_matches(full_hype_haystack, ultra_hype_keywords)))
+        matched_hype = list(
+            dict.fromkeys(matched_signed + matched_novelty + find_matches(full_hype_haystack, hype_keywords))
+        )
+        matched_ultra = list(
+            dict.fromkeys(matched_signed + matched_novelty + find_matches(full_hype_haystack, ultra_hype_keywords))
+        )
 
     # 1. Tryb wstecznie kompatybilny: wszystko poza wykluczeniami
     if item.mode == "all_in_stock":
-        return True, matched_artists, matched_hype, matched_ultra, is_signed
+        return True, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
     # 2. Blood Records / Bad World / Third Man / MusicDrop PL / Świat Książki: tylko artyści Tier-1
     if item.mode == "artist_only":
         if not matched_artists:
-            return False, [], matched_hype, matched_ultra, is_signed
+            return False, [], matched_hype, matched_ultra, is_signed, is_novelty
 
         source_low = item.source_name.lower()
         if item.source_kind == "shopify" and not _is_vinyl_product(item, vinyl_indicators):
@@ -187,28 +201,28 @@ def evaluate_item(
             if any(lbl in source_low for lbl in ("blood records", "bad world")):
                 body_vinyl = find_matches(POSTER_DIM_RE.sub(" ", item.body_text), vinyl_indicators)
                 if not body_vinyl:
-                    return False, matched_artists, matched_hype, matched_ultra, is_signed
+                    return False, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
             else:
-                return False, matched_artists, matched_hype, matched_ultra, is_signed
+                return False, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
         # Automatyczne podbicie do ULTRA HYPE wyłącznie dla kultowych wytwórni limitowanych
         for label in ("blood records", "bad world", "third man"):
             if label in source_low and label not in [t.lower() for t in matched_ultra]:
                 matched_ultra = [label] + matched_ultra
-        return True, matched_artists, matched_hype, matched_ultra, is_signed
+        return True, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
     # 3. Oficjalny sklep topowego artysty: każdy prawdziwy winyl (bez merchu i litografii!)
     if item.mode == "official_artist_vinyl":
         if not _is_vinyl_product(item, vinyl_indicators):
-            return False, matched_artists, matched_hype, matched_ultra, is_signed
-        return True, matched_artists, matched_hype, matched_ultra, is_signed
+            return False, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
+        return True, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
-    # 4. Tryb "filtered" (duże sklepy i butiki): artysta + REALNE słowo rzadkości/signed + winyl
+    # 4. Tryb "filtered" (duże sklepy i butiki): artysta + REALNE słowo rzadkości/signed/novelty + winyl
     if item.source_kind == "shopify" and not _is_vinyl_product(item, vinyl_indicators):
-        return False, matched_artists, matched_hype, matched_ultra, is_signed
+        return False, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
     passes = bool(matched_artists) and bool(matched_hype)
-    return passes, matched_artists, matched_hype, matched_ultra, is_signed
+    return passes, matched_artists, matched_hype, matched_ultra, is_signed, is_novelty
 
 
 def _build_alert_event(
@@ -218,28 +232,46 @@ def _build_alert_event(
     matched_hype: list[str],
     matched_ultra: list[str],
     is_signed: bool = False,
+    is_novelty: bool = False,
 ) -> AlertEvent:
-    """Tworzy obiekt AlertEvent z odpowiednim oznaczeniem poziomu Hype / SIGNED."""
-    is_ultra = bool(matched_ultra) or is_signed
+    """Tworzy obiekt AlertEvent z odpowiednim oznaczeniem poziomu Hype / SIGNED / NIETYPOWY."""
+    is_ultra = bool(matched_ultra) or is_signed or is_novelty
+
     if item.source_kind == "news" or event_type == "NEWS":
         event_type = "NEWS"
-        hype_level = "✍️ SIGNED • 📰 ZAPOWIEDŹ DROPU" if is_signed else "📰 ZAPOWIEDŹ / NEWS O DROPIE"
+        if is_signed:
+            hype_level = "✍️ SIGNED • 📰 ZAPOWIEDŹ DROPU"
+        elif is_novelty:
+            hype_level = "✨ NIETYPOWY • 📰 ZAPOWIEDŹ DROPU"
+        else:
+            hype_level = "📰 ZAPOWIEDŹ / NEWS O DROPIE"
     elif event_type == "PREDROP":
-        hype_level = (
-            "✍️ SIGNED • 👀 PRE-DROP (CHWILOWO BRAK)"
-            if is_signed
-            else "👀 PRE-DROP / NOWY PRODUKT (CHWILOWO BRAK)"
-        )
+        if is_signed:
+            hype_level = "✍️ SIGNED • 👀 PRE-DROP (CHWILOWO BRAK)"
+        elif is_novelty:
+            hype_level = "✨ NIETYPOWY • 👀 PRE-DROP (CHWILOWO BRAK)"
+        else:
+            hype_level = "👀 PRE-DROP / NOWY PRODUKT (CHWILOWO BRAK)"
     elif event_type == "RESTOCK":
         if is_signed:
             hype_level = "✍️ SIGNED • ♻️ RESTOCK"
+        elif is_novelty:
+            hype_level = "✨ NIETYPOWY • ♻️ RESTOCK"
+        elif is_ultra:
+            hype_level = "🚨 ULTRA HYPE • ♻️ RESTOCK"
         else:
-            hype_level = "🚨 ULTRA HYPE • ♻️ RESTOCK" if is_ultra else "♻️ RESTOCK"
+            hype_level = "♻️ RESTOCK"
     else:
-        if is_signed:
+        if is_signed and is_novelty:
+            hype_level = "✍️ SIGNED • ✨ NIETYPOWY • 🚨 ULTRA HYPE"
+        elif is_signed:
             hype_level = "✍️ SIGNED • 🚨 ULTRA HYPE"
+        elif is_novelty:
+            hype_level = "✨ NIETYPOWY WINYL • 🚨 ULTRA HYPE"
+        elif is_ultra:
+            hype_level = "🚨 ULTRA HYPE"
         else:
-            hype_level = "🚨 ULTRA HYPE" if is_ultra else "🔥 GORĄCY DROP"
+            hype_level = "🔥 GORĄCY DROP"
 
     return AlertEvent(
         item=item,
@@ -250,6 +282,7 @@ def _build_alert_event(
         matched_hype=matched_hype,
         matched_ultra_hype=matched_ultra,
         is_signed=is_signed,
+        is_novelty=is_novelty,
     )
 
 
@@ -262,13 +295,21 @@ def find_watched_sold_out(
     for item in items:
         if item.available:
             continue
-        passes, artists, hype_tags, ultra_tags, is_signed = evaluate_item(item, config)
+        passes, artists, hype_tags, ultra_tags, is_signed, is_novelty = evaluate_item(item, config)
         if passes:
             watched.append(
-                _build_alert_event(item, "PREDROP", artists, hype_tags, ultra_tags, is_signed)
+                _build_alert_event(
+                    item, "PREDROP", artists, hype_tags, ultra_tags, is_signed, is_novelty
+                )
             )
     watched.sort(
-        key=lambda a: (not a.is_signed, not a.is_ultra_hype, a.item.source_name, a.item.title)
+        key=lambda a: (
+            not a.is_signed,
+            not a.is_novelty,
+            not a.is_ultra_hype,
+            a.item.source_name,
+            a.item.title,
+        )
     )
     return watched
 
@@ -297,16 +338,19 @@ def process_items(
         for item in items:
             if not item.available:
                 continue
-            passes, artists, hype_tags, ultra_tags, is_signed = evaluate_item(item, config)
+            passes, artists, hype_tags, ultra_tags, is_signed, is_novelty = evaluate_item(item, config)
             if passes:
                 ev_type = "NEWS" if item.source_kind == "news" else "DROP"
                 preview_alerts.append(
-                    _build_alert_event(item, ev_type, artists, hype_tags, ultra_tags, is_signed)
+                    _build_alert_event(
+                        item, ev_type, artists, hype_tags, ultra_tags, is_signed, is_novelty
+                    )
                 )
         preview_alerts.sort(
             key=lambda a: (
                 a.event_type == "NEWS",
                 not a.is_signed,
+                not a.is_novelty,
                 not a.is_ultra_hype,
                 a.item.source_name,
                 a.item.title,
@@ -354,10 +398,12 @@ def process_items(
         else:
             continue
 
-        passes, artists, hype_tags, ultra_tags, is_signed = evaluate_item(item, config)
+        passes, artists, hype_tags, ultra_tags, is_signed, is_novelty = evaluate_item(item, config)
         if passes:
             alerts.append(
-                _build_alert_event(item, event_type, artists, hype_tags, ultra_tags, is_signed)
+                _build_alert_event(
+                    item, event_type, artists, hype_tags, ultra_tags, is_signed, is_novelty
+                )
             )
 
     new_state["initialized"] = True
@@ -366,6 +412,7 @@ def process_items(
         key=lambda a: (
             a.event_type == "PREDROP",
             not a.is_signed,
+            not a.is_novelty,
             not a.is_ultra_hype,
             a.event_type != "RESTOCK",
             a.item.title,

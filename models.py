@@ -55,3 +55,4 @@ class AlertEvent:
     matched_hype: list[str] = field(default_factory=list)
     matched_ultra_hype: list[str] = field(default_factory=list)
     is_signed: bool = False  # True dla winyli z autografem / podpisem
+    is_novelty: bool = False  # True dla nietypowych wydań (liquid, shaped, hologram, lenticular itd.)

@@ -37,10 +37,11 @@ Nastawiony ściśle pod **rynek polski i europejski** — zero spamu zwykłymi w
 
 ---
 
-## 🚨 Rodzaje alertów (priorytet dla `✍️ SIGNED`)
+## 🚨 Rodzaje alertów (priorytet dla `✍️ SIGNED` i `✨ NIETYPOWY WINYL`)
 
-- `✍️ SIGNED • 🚨 ULTRA HYPE` / `✍️ SIGNED • ♻️ RESTOCK` / `✍️ SIGNED • 👀 PRE-DROP` — winyle **z podpisem / autografem** (EN/DE/FR/PL: `signed`, `autograph`, `hand-signed`, `signiert`, `dedicace`, `z autografem`, `autograf`, `podpisany`, `z podpisem` itd., także zestawy typu `+ signed art card`).
-- `🚨 ULTRA HYPE` — rzadkie wydania (`liquid`, `zoetrope`, `test pressing`, `numbered`, `obi`, `/100–/1000`, `limited to`, `vault`, `pop-up`, `shaped`, `heart-shaped`, `die-cut`, `blood records`, `bad world`, `third man`, `direct-to-acetate`, `blue room`, `ivc`, `one-step`).
+- `✍️ SIGNED • ✨ NIETYPOWY • 🚨 ULTRA HYPE` / `✍️ SIGNED • 🚨 ULTRA HYPE` / `✍️ SIGNED • ♻️ RESTOCK` — winyle **z podpisem / autografem** (EN/DE/FR/PL, w tym zestawy `+ signed art card`).
+- `✨ NIETYPOWY WINYL • 🚨 ULTRA HYPE` / `✨ NIETYPOWY • ♻️ RESTOCK` / `✨ NIETYPOWY • 👀 PRE-DROP` — **nietypowe / kolekcjonerskie tłoczenia** (`liquid`/`blood`/`sand`/`glitter`/`sequin`/`petal`/`confetti-filled`, `shaped` / `heart-shaped` / `star-shaped` / `butterfly-shaped`, `die-cut`, `zoetrope`, `hologram`, `glow-in-the-dark`, `lenticular`, `scented`, `laser-etched`, `tiny vinyl` / `3-inch` / `4-inch`, `lathe-cut`, `flexi-disc`, `direct-to-acetate`, `pop-up`, `double/parallel groove`).
+- `🚨 ULTRA HYPE` — pozostałe bardzo rzadkie edycje (`test pressing`, `numbered`, `obi`, `/100–/1000`, `limited to`, `vault`, `ivc`, `one-step`, Blood Records / Bad World / Third Man).
 - `🔥 GORĄCY DROP` — nowy dostępny winyl artysty Tier-1 (np. na Świat Książki PL / MusicDrop PL lub w oficjalnym sklepie artysty).
 - `♻️ RESTOCK` — wyprzedany wcześniej winyl wrócił na stan (`available: False → True`).
 - `👀 PRE-DROP / NOWY PRODUKT (CHWILOWO BRAK)` — nowy winyl wrzucony jeszcze jako niedostępny.
