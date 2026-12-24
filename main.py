@@ -20,6 +20,7 @@ from notifier import (
 from sources_news import fetch_news_feeds
 from sources_reddit import fetch_reddit_releases
 from sources_shopify import fetch_shopify_stores
+from sources_swiatksiazki import fetch_swiatksiazki_vinyls
 from storage import load_state, save_state
 
 
@@ -106,11 +107,15 @@ def run_cycle(
 
     t0 = time.perf_counter()
     shopify_items, shopify_results = fetch_shopify_stores(config, etag_cache=etag_cache)
+    sk_items, sk_result = fetch_swiatksiazki_vinyls(config)
     news_items, news_results = fetch_news_feeds(config, etag_cache=etag_cache)
     reddit_items, reddit_result = fetch_reddit_releases(config)
     elapsed = time.perf_counter() - t0
 
-    all_results = list(shopify_results) + list(news_results)
+    all_results = list(shopify_results)
+    if sk_result is not None:
+        all_results.append(sk_result)
+    all_results.extend(news_results)
     if reddit_result is not None:
         all_results.append(reddit_result)
 
@@ -161,7 +166,7 @@ def run_cycle(
     state_for_analysis = dict(state)
     state_for_analysis["consecutive_all_fail"] = 0
 
-    all_items = shopify_items + news_items + reddit_items
+    all_items = shopify_items + sk_items + news_items + reddit_items
     alerts, updated_state, did_baseline = process_items(
         all_items,
         state_for_analysis,

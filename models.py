@@ -12,7 +12,7 @@ class VinylItem:
     item_id: str
     source_id: str
     source_name: str
-    source_kind: str  # "shopify", "reddit" lub "news"
+    source_kind: str  # "shopify", "reddit", "news" lub "swiatksiazki"
     mode: str  # "all_in_stock", "artist_only", "official_artist_vinyl", "news_vinyl" lub "filtered"
     title: str
     vendor: str
@@ -54,3 +54,4 @@ class AlertEvent:
     matched_artists: list[str] = field(default_factory=list)
     matched_hype: list[str] = field(default_factory=list)
     matched_ultra_hype: list[str] = field(default_factory=list)
+    is_signed: bool = False  # True dla winyli z autografem / podpisem
