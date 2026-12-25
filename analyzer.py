@@ -97,6 +97,8 @@ def evaluate_item(
     Zwraca krotkę: (czy_pasuje, artyści, hype_tagi, ultra_hype_tagi, czy_signed, czy_nietypowy).
     """
     artists = list(config.get("artists") or [])
+    ultra_only_artists = list(config.get("ultra_only_artists") or [])
+    ultra_rare_rap_kw = list(config.get("ultra_rare_rap_keywords") or [])
     hype_keywords = list(config.get("hype_keywords") or [])
     ultra_hype_keywords = list(config.get("ultra_hype_keywords") or [])
     signed_keywords = list(config.get("signed_keywords") or [])
@@ -117,7 +119,13 @@ def evaluate_item(
         if find_matches(headline, news_exclude):
             return False, [], [], [], False, False
 
-        matched_artists = find_matches(headline, artists)
+        main_artists = find_matches(headline, artists)
+        rap_artists = find_matches(headline, ultra_only_artists)
+        rap_grail_matches = find_matches(headline, ultra_rare_rap_kw) if rap_artists else []
+        matched_artists = list(main_artists)
+        if not matched_artists and rap_artists and rap_grail_matches:
+            matched_artists = list(rap_artists)
+
         matched_news_vinyl = find_matches(headline, news_vinyl_kw)
         matched_signed = find_matches(headline, signed_keywords)
         matched_novelty = find_matches(headline, novelty_keywords)
@@ -131,9 +139,14 @@ def evaluate_item(
         elif not matched_artists or not matched_news_vinyl:
             return False, matched_artists, [], [], False, False
 
-        matched_hype = find_matches(headline, hype_keywords)
+        matched_hype = list(dict.fromkeys(find_matches(headline, hype_keywords) + rap_grail_matches))
         matched_ultra = list(
-            dict.fromkeys(matched_signed + matched_novelty + find_matches(headline, ultra_hype_keywords))
+            dict.fromkeys(
+                matched_signed
+                + matched_novelty
+                + rap_grail_matches
+                + find_matches(headline, ultra_hype_keywords)
+            )
         )
         tags_combined = list(dict.fromkeys(matched_signed + matched_novelty + matched_hype + matched_news_vinyl))
         return True, matched_artists, tags_combined, matched_ultra, bool(matched_signed), bool(matched_novelty)
@@ -150,14 +163,31 @@ def evaluate_item(
     artist_haystack = " | ".join(
         [item.title, item.vendor, " ".join(item.tags), item.url_slug]
     )
-    matched_artists = find_matches(artist_haystack, artists)
-    if item.store_artist and item.store_artist not in matched_artists:
-        matched_artists = [item.store_artist] + matched_artists
+    main_artists = find_matches(artist_haystack, artists)
+    if item.store_artist and item.store_artist not in main_artists:
+        main_artists = [item.store_artist] + main_artists
 
     # WAŻNE: NIE skanujemy item.vendor w hype_haystack (żeby nazwa sklepu np.
     # 'Vinyl Collector Store' nie wyzwalała słowa kluczowego!)
     title_tags_haystack = " | ".join([item.title, " ".join(item.tags)])
     full_hype_haystack = " | ".join([title_tags_haystack, item.body_text])
+
+    # Artyści rapowi (ultra_only_artists): przepuszczani TYLKO dla absolutnych graili
+    # lub dropów w Blood Records / Bad World / Third Man
+    matched_artists = list(main_artists)
+    rap_grail_matches: list[str] = []
+    source_low = item.source_name.lower()
+    is_boutique_grail_label = item.mode == "artist_only" and any(
+        lbl in source_low for lbl in ("blood records", "bad world", "third man")
+    )
+    if not matched_artists and ultra_only_artists:
+        rap_artists = find_matches(artist_haystack, ultra_only_artists)
+        if rap_artists:
+            rap_grail_matches = find_matches(full_hype_haystack, ultra_rare_rap_kw)
+            if rap_grail_matches or is_boutique_grail_label:
+                matched_artists = list(rap_artists)
+            else:
+                return False, [], [], [], False, False
 
     matched_signed = find_matches(full_hype_haystack, signed_keywords)
     matched_novelty = find_matches(full_hype_haystack, novelty_keywords)
@@ -168,21 +198,31 @@ def evaluate_item(
     if item.mode == "filtered":
         hype_from_title = find_matches(title_tags_haystack, hype_keywords)
         ultra_from_body = find_matches(item.body_text, ultra_hype_keywords)
-        matched_hype = list(dict.fromkeys(matched_signed + matched_novelty + hype_from_title + ultra_from_body))
+        matched_hype = list(
+            dict.fromkeys(matched_signed + matched_novelty + rap_grail_matches + hype_from_title + ultra_from_body)
+        )
         matched_ultra = list(
             dict.fromkeys(
                 matched_signed
                 + matched_novelty
+                + rap_grail_matches
                 + find_matches(title_tags_haystack, ultra_hype_keywords)
                 + ultra_from_body
             )
         )
     else:
         matched_hype = list(
-            dict.fromkeys(matched_signed + matched_novelty + find_matches(full_hype_haystack, hype_keywords))
+            dict.fromkeys(
+                matched_signed + matched_novelty + rap_grail_matches + find_matches(full_hype_haystack, hype_keywords)
+            )
         )
         matched_ultra = list(
-            dict.fromkeys(matched_signed + matched_novelty + find_matches(full_hype_haystack, ultra_hype_keywords))
+            dict.fromkeys(
+                matched_signed
+                + matched_novelty
+                + rap_grail_matches
+                + find_matches(full_hype_haystack, ultra_hype_keywords)
+            )
         )
 
     # 1. Tryb wstecznie kompatybilny: wszystko poza wykluczeniami

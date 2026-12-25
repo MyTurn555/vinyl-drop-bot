@@ -2,7 +2,7 @@
 
 Kompletny, modułowy i **w 100% darmowy** bot w Pythonie monitorujący **61 zweryfikowanych źródeł** na całym świecie (**US, UK, DE, FR, NL, PL, CA, AU** + globalny radar newsów, **Google News RSS EN/DE** oraz dedykowany **Urban Outfitters Vinyl Radar**).
 
-Nastawiony ściśle pod **rynek polski i europejski** — zero spamu zwykłymi winylami, zero ubrań/litografii/plakatów/CD, priorytet dla **winyli z autografem (`✍️ SIGNED`)** i faktycznie rzadkich edycji.
+Nastawiony ściśle pod **rynek polski i europejski** (Pop / Pop-Alt + **Nu-Metal & Rock** jak Linkin Park, Deftones, System Of A Down, Slipknot, Korn, BMTH, My Chemical Romance, Paramore; **rap** tylko dla absolutnych graili!). Zero spamu zwykłymi winylami, zero ubrań/litografii/plakatów/CD, priorytet dla **`✍️ SIGNED`** i **`✨ NIETYPOWY WINYL`**.
 
 ---
 
@@ -20,9 +20,12 @@ Nastawiony ściśle pod **rynek polski i europejski** — zero spamu zwykłymi w
 
 ## 🌍 Monitorowane źródła (50 Shopify + Świat Książki PL GraphQL + 10 RSS)
 
-- **Polskie sklepy (PL, PLN)**:
-  - **Świat Książki PL** ([sources_swiatksiazki.py](file:///d:/Antigravity/Vinyle/sources_swiatksiazki.py)) — publiczne API GraphQL (kategoria winyle `155`: przedsprzedaże + nowości, dopasowanie artysty z `dictionary_label`, np. *Conan Gray - Vodka Cranberry / Moths*).
-  - **MusicDrop PL (Universal)** (`musicdrop.pl`, Shopify HTTP 200, tryb `artist_only` z twardym wymogiem znacznika winylu, bo sklep sprzedaje też CD i merch).
+- **Polskie sklepy (PL, PLN — tryb `filtered`, żeby nie spamować zwykłymi wydaniami sklepowymi)**:
+  - **Świat Książki PL** ([sources_swiatksiazki.py](file:///d:/Antigravity/Vinyle/sources_swiatksiazki.py)) — publiczne API GraphQL (kategoria winyle `155`: przedsprzedaże + nowości). Z uwagi na szeroki katalog masowy działa w trybie `filtered`: powiadamia **wyłącznie**, gdy pojawi się autograf, RSD, numerowany nakład lub nietypowe tłoczenie!
+  - **MusicDrop PL (Universal)** (`musicdrop.pl`, Shopify HTTP 200, tryb `filtered`).
+- **Oficjalne sklepy Nu-Metal / Rock (`mode: "official_artist_vinyl"`)**:
+  - `Linkin Park`, `Deftones` (US & EU/UK), `System Of A Down`, `Twenty One Pilots`, `Paramore`, `My Chemical Romance` + `Revolver Magazine` & `Warner Music EU` (`mode: "filtered"`).
+- **Rap (`ultra_only_artists`)**: Travis Scott, Kendrick Lamar, Frank Ocean, Tyler, the Creator, Kanye West, Playboi Carti, MF DOOM, Mac Miller, Taco Hemingway, PRO8L3M — **ignorowani** dla zwykłych wydań; alert leci WYŁĄCZNIE dla ekstremalnych graili (`signed`, `liquid`/`filled`, `zoetrope`, `shaped`/`die-cut`, `hologram`, `test pressing`, `obi`, `/100–/500`, Blood Records / Bad World / Third Man). Pure hip-hop sklepy (`Get On Down`, `Fat Beats`) wyłączone.
 - **Ultra-limitowane wytwórnie (`mode: "artist_only"`)** — tylko artyści Tier-1 (`🚨 ULTRA HYPE`), z dopasowaniem także po `url_slug`:
   - `Third Man Records UK & US`, `Blood Records`, `Bad World`.
 - **Oficjalne regionalne sklepy topowych artystów (`mode: "official_artist_vinyl"`)**:
